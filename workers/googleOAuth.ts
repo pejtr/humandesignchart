@@ -1,9 +1,16 @@
+import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { publicSeoUrlFromRequest } from "./social-meta";
 
 /** Cloudflare Pages Google OIDC: PKCE, state, nonce, signed ID token, D1 users + hashed sessions. */
 type D1 = any;
-export type AuthEnv = { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; HD_ORDERS?: D1; DB?: D1 };
+export type AuthEnv = {
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  HD_ORDERS?: D1;
+  DB?: D1;
+  PARTNER_VIP_EMAIL?: string;
+};
 const DB = (e: AuthEnv): D1 | null => e.HD_ORDERS || e.DB || null;
 const OAUTH = "__Host-hd_oauth_state", SESSION = "__Host-hd_session", TTL = 600_000;
 const HOSTS = new Set(["humandesignchart.app","www.humandesignchart.app","humandesignmapa.cz","www.humandesignmapa.cz"]);
@@ -25,6 +32,26 @@ const sha = async (s: string) => {
 const cv = (r: Request, k: string) => (r.headers.get("cookie") || "").split(";")
   .map(x => x.trim()).find(x => x.startsWith(k+"="))?.slice(k.length+1);
 const loc = (host: string) => host.endsWith("humandesignchart.app") ? "en" : "cs";
+
+/** SHA-256 hash of a partner email — never store plaintext PII in D1. */
+function hashEmail(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+/** Resolve the configured partner VIP email hash from env. Never hardcode. */
+function partnerEmailHash(env: AuthEnv): string | null {
+  const raw = env.PARTNER_VIP_EMAIL?.trim();
+  if (!raw) return null;
+  return hashEmail(raw);
+}
+
+/** Check whether a given email (already lowercased) matches the configured partner VIP. */
+function isPartnerVipEmail(env: AuthEnv, emailLower: string): boolean {
+  const target = partnerEmailHash(env);
+  if (!target) return false;
+  return hashEmail(emailLower) === target;
+}
+
 export function safeReturnPath(raw: string | null | undefined, locale: string) {
   return raw && raw.length <= 512 && raw.startsWith("/") &&
     !raw.startsWith("//") && !raw.includes("\\") &&
@@ -126,6 +153,21 @@ export async function googleCallback(request: Request, env: AuthEnv, url: URL): 
     const user=await db.prepare("SELECT id FROM hd_oauth_users WHERE google_sub=? LIMIT 1")
       .bind(p.sub).first();
     if (!Number.isInteger(user?.id)) return fail(url);
+
+    // Grant Partner Lifetime VIP idempotently when email matches configured partner (env, never hardcoded).
+    if (env.PARTNER_VIP_EMAIL && isPartnerVipEmail(env, email)) {
+      try {
+        const emailHash = hashEmail(email);
+        await db.prepare(
+          "INSERT OR IGNORE INTO hd_partner_vip(email_hash, email_domain, granted_by, notes) VALUES(?, ?, 'manual_partner_config', 'Partner lifetime VIP — Google OAuth auto-activation')"
+        ).bind(emailHash, email.split('@')[1] || '').run();
+        await db.prepare(
+          "INSERT INTO hd_partner_vip_audit(email_hash, action, actor, details) VALUES(?, 'GRANT', 'google_oauth_callback', 'Auto-granted on verified Google sign-in')"
+        ).bind(emailHash).run();
+      } catch (partnerErr) {
+        console.warn("[google-oidc] partner VIP grant skipped:", partnerErr instanceof Error ? partnerErr.message : String(partnerErr));
+      }
+    }
     const session=token();
     await db.prepare("INSERT INTO hd_oauth_sessions(token_hash,user_id,expires_at) VALUES(?,?,?)")
       .bind(await sha(session),user.id,Math.floor(Date.now()/1000)+30*86400).run();
@@ -144,8 +186,32 @@ export async function getSessionUser(request:Request,env:AuthEnv) {
   try {
     const user=await db.prepare("SELECT u.id,u.email,u.name,u.created_at FROM hd_oauth_sessions s JOIN hd_oauth_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1")
       .bind(await sha(value),Math.floor(Date.now()/1000)).first();
-    return user ? {id:user.id,name:user.name,email:user.email,role:"user",
-      subscriptionPlan:"free",subscriptionStatus:"inactive",aiReadingCredits:0,
+    // Default entitlements for a regular free user.
+    let subscriptionPlan = "free";
+    let subscriptionStatus = "inactive";
+    let role = "user";
+    let aiReadingCredits = 0;
+
+    // Check partner VIP status (idempotent, read-only). Partner gets lifetime Blueprint + AI entitlements.
+    if (env.PARTNER_VIP_EMAIL && isPartnerVipEmail(env, user.email)) {
+      try {
+        const emailHash = hashEmail(user.email);
+        const partner = await db.prepare(
+          "SELECT is_active FROM hd_partner_vip WHERE email_hash = ? AND is_active = 1 LIMIT 1"
+        ).bind(emailHash).first();
+        if (partner) {
+          subscriptionPlan = "lifetime";
+          subscriptionStatus = "active";
+          role = "user";
+          aiReadingCredits = 999999;
+        }
+      } catch (partnerErr) {
+        console.warn("[google-oidc] partner VIP read skipped:", partnerErr instanceof Error ? partnerErr.message : String(partnerErr));
+      }
+    }
+
+    return user ? {id:user.id,name:user.name,email:user.email,role,
+      subscriptionPlan,subscriptionStatus,aiReadingCredits,
       createdAt:new Date(user.created_at.replace(" ","T")+"Z")} : null;
   } catch {return null;}
 }

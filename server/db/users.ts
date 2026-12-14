@@ -1,5 +1,5 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import { users, InsertUser } from "../../drizzle/schema";
+import { entitlementLedger, users, InsertUser } from "../../drizzle/schema";
 import { getDb } from "./index";
 import { ENV } from "../_core/env";
 
@@ -136,4 +136,92 @@ export async function updateUserPreferences(userId: number, preferences: Record<
     const db = await getDb();
     if (!db) throw new Error("Database not available");
     await db.update(users).set({ notificationPreferences: preferences }).where(eq(users.id, userId));
+}
+
+/** E-mail partnerského účtu, kterému náleží trvalé VIP oprávnění. */
+export const PARTNER_VIP_EMAIL = "ales.balada@gmail.com";
+
+/** Klíč v entitlement ledgeru pro trvalé partnerské VIP. */
+export const PARTNER_VIP_ENTITLEMENT_KEY = "partner_lifetime_vip";
+
+export interface PartnerVipGrant {
+  userId: number;
+  email: string;
+  subscriptionPlan: "lifetime";
+  subscriptionStatus: "active";
+  role: "user";
+  ledgerEntryId: number;
+}
+
+/**
+ * Uděluje trvalé partnerské VIP oprávnění uživateli dle e-mailu.
+ * Nevytváří žádnou platbu — jde o manuální partnerskou entitlement.
+ * Vrací null, pokud uživatel s daným e-mailem neexistuje.
+ */
+export async function grantPartnerLifetimeVip(email: string): Promise<PartnerVipGrant | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const found = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (found.length === 0) return null;
+  const targetUser = found[0];
+
+  const ledgerEntry = await db.transaction(async (tx: any) => {
+    await tx
+      .update(users)
+      .set({
+        subscriptionPlan: "lifetime",
+        subscriptionStatus: "active",
+        role: "user",
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, targetUser.id));
+
+    const [entry] = await tx.insert(entitlementLedger).values({
+      userId: targetUser.id,
+      entitlementKey: PARTNER_VIP_ENTITLEMENT_KEY,
+      quantity: 1,
+      status: "active",
+      metadata: {
+        grantedTo: email,
+        reason: "Partner lifetime VIP — Aleš Balada",
+        grantedVia: "manual_partner_config",
+        noPayment: true,
+      },
+      appliedAt: new Date(),
+    });
+    return entry;
+  });
+
+  return {
+    userId: targetUser.id,
+    email: targetUser.email!,
+    subscriptionPlan: "lifetime",
+    subscriptionStatus: "active",
+    role: "user",
+    ledgerEntryId: ledgerEntry.insertId,
+  };
+}
+
+/**
+ * Zkontroluje, zda má uživatel aktivní trvalé partnerské VIP oprávnění.
+ * Nevyžaduje žádnou platbu — pouze entitlement ledger a uživatelský záznam.
+ */
+export async function isPartnerLifetimeVip(userId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+
+  const found = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (found.length === 0) return false;
+
+  const u = found[0];
+  if (u.subscriptionPlan !== "lifetime" || u.subscriptionStatus !== "active") return false;
+
+  const ledger = await db
+    .select()
+    .from(entitlementLedger)
+    .where(and(eq(entitlementLedger.userId, userId), eq(entitlementLedger.entitlementKey, PARTNER_VIP_ENTITLEMENT_KEY)))
+    .limit(1);
+
+  return ledger.length > 0 && ledger[0].status === "active";
 }
