@@ -18,6 +18,7 @@ import { trackGA4Event } from "@/hooks/useGA4";
 import { getRedditClickIdForCapi } from "@/hooks/useRedditPixel";
 import { getOpenAIAdsClickRef, isOpenAIAdsConsentGranted, measureOpenAIAdsEvent } from "@/hooks/useOpenAIAdsPixel";
 import { readChartDraft } from "@/lib/chartDraft";
+import { OnyxPayExpress } from "@/components/OnyxPayExpress";
 import { isCompleteBlueprintChartJson } from "@shared/chartSchemas";
 
 function formatPrice(amountMinor: number, currency: string, locale: string) {
@@ -48,7 +49,7 @@ export default function Pricing() {
   const checkout = trpc.subscription.createCheckout.useMutation({
     onError: error => {
       if (error.message === "BLUEPRINT_ALREADY_PAID_RECOVER_ACCESS") {
-        setShowCheckoutModal(false);
+        // OnyxPayExpress manages its own modal state
         toast.info(isCs
           ? "Tato mapa už byla zaplacena. Obnovte původní přístup bez další platby."
           : "You already paid for this chart. Recover your existing access without paying again.");
@@ -76,7 +77,7 @@ export default function Pricing() {
   const price = offer ? formatPrice(offer.amountMinor, offer.currency, locale) : "…";
   const totalAmountMinor = offer ? offer.amountMinor : 0;
 
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [showOnyxPay, setShowOnyxPay] = useState(false);
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [digitalConsent, setDigitalConsent] = useState(false);
@@ -104,82 +105,13 @@ export default function Pricing() {
       navigate(`/${locale}/login?returnTo=${encodeURIComponent(`/${locale}/honorace`)}`);
       return;
     }
-    setShowCheckoutModal(true);
+    setShowOnyxPay(true);
   };
 
-  const handleConfirmCheckout = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAuthenticated || !user?.email) {
-      toast.error(isCs ? "Před platbou je nutné přihlášení." : "Sign-in is required before payment.");
-      setShowCheckoutModal(false);
-      navigate(`/${locale}/login?returnTo=${encodeURIComponent(`/${locale}/honorace`)}`);
-      return;
-    }
-    if (customerEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
-      toast.error(isCs ? "E-mail musí odpovídat přihlášenému účtu." : "Email must match your signed-in account.");
-      return;
-    }
-    if (!customerEmail.includes("@")) {
-      toast.error(isCs ? "Zadejte platnou e-mailovou adresu" : "Please enter a valid email address");
-      return;
-    }
-    if (!digitalConsent) {
-      toast.error(isCs ? "Pro okamžité doručení je nutný souhlas se zánikem práva na odstoupení" : "Consent to immediate digital delivery is required");
-      return;
-    }
-    const chartDraft = readChartDraft();
-    if (!isCompleteBlueprintChartJson(chartDraft?.chart)) {
-      toast.info(
-        isCs
-          ? "Nejprve prosím zadejte údaje narození pro výpočet vaší osobní mapy."
-          : "First enter your birth details so we can calculate your personal Blueprint."
-      );
-      navigate(`/${locale}/calculate?next=honorace`);
-      return;
-    }
-    checkout.mutate({
-      plan: "blueprint",
-      locale: isCs ? "cs" : "en",
-      origin: window.location.origin,
-      customerEmail: customerEmail.trim(),
-      customerName: customerName.trim() || undefined,
-      digitalDeliveryConsent: true,
-      chartDataJson: chartDraft.chart,
-      redditClickId: getRedditClickIdForCapi(),
-      openAIAdsMarketingConsent: isOpenAIAdsConsentGranted(),
-      openAIAdsOppref: getOpenAIAdsClickRef(),
-    }, {
-      onSuccess: ({ url, sessionId, refId, chartSnapshotId, token }) => {
-        sessionStorage.setItem(
-          "hd_pending_checkout",
-          JSON.stringify({ refId, sessionId, customerEmail, chartSnapshotId, timestamp: Date.now() })
-        );
-        if (token && refId) {
-          sessionStorage.setItem("hd_download_token_" + refId, token);
-        }
-        const valueMajor = totalAmountMinor / 100;
-        const currencyCode = offer?.currency || (isCs ? "CZK" : "EUR");
-        initiateCheckout(valueMajor, {
-          content_name: "Personal Human Design Blueprint",
-          content_category: "report",
-          content_ids: ["blueprint"],
-          content_type: "product",
-          num_items: 1,
-        });
-        trackGA4Event("CheckoutStarted", {
-          value: valueMajor,
-          currency: currencyCode,
-          offer_key: "blueprint",
-        });
-        measureOpenAIAdsEvent("checkout_started", {
-          type: "contents",
-          amount: totalAmountMinor,
-          currency: currencyCode,
-        });
-        if (url) window.location.assign(url);
-      },
-    });
+  const handleConfirmCheckout = () => {
+    setShowOnyxPay(true);
   };
+
   const redeem = () => {
     if (!user) return window.location.assign(getLoginUrl());
     if (voucherCode.trim()) redeemVoucher.mutate({ code: voucherCode.trim() });
@@ -206,75 +138,7 @@ export default function Pricing() {
       <section className="mx-auto max-w-5xl px-5 py-14 md:px-8"><div className="rounded-2xl border border-slate-200 bg-white p-6"><p className="inline-flex items-center gap-2 font-semibold"><Heart className="size-4 text-rose-500" />{isCs ? "MAAT — vědomý přístup k Human Designu" : "MAAT — a conscious approach to Human Design"}</p><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{isCs ? "Blueprint nenahrazuje vlastní zkušenost ani odbornou péči. Je to pozvání dívat se na sebe s větší pozorností a ověřovat si, co vám skutečně funguje." : "The Blueprint does not replace lived experience or professional care. It is an invitation to observe what truly works for you."}</p></div></section>
       <section className="mx-auto max-w-3xl px-5 pb-16 md:px-8"><h2 className="font-serif text-3xl">{isCs ? "Časté otázky" : "Frequently asked questions"}</h2><Accordion type="single" collapsible className="mt-5 rounded-2xl border border-slate-200 bg-white px-5"><AccordionItem value="access"><AccordionTrigger>{isCs ? "Kdy Blueprint dostanu?" : "When will I receive the Blueprint?"}</AccordionTrigger><AccordionContent>{isCs ? "Po potvrzení platby se přístup připraví ve vašem účtu. Pokud je potřeba další zpracování, stav vám ukážeme přímo v účtu." : "After payment confirmation, access is prepared in your account. If further processing is required, its status is shown there."}</AccordionContent></AccordionItem><AccordionItem value="subscription"><AccordionTrigger>{isCs ? "Je to předplatné?" : "Is this a subscription?"}</AccordionTrigger><AccordionContent>{isCs ? "Ne. Blueprint je jednorázový nákup. Budoucí členství Marie bude vždy uvedeno samostatně před potvrzením objednávky." : "No. Blueprint is a one-time purchase. Any future Marie membership will always be presented separately before checkout."}</AccordionContent></AccordionItem><AccordionItem value="gift"><AccordionTrigger>{isCs ? "Mám dárkový kód" : "I have a gift voucher"}</AccordionTrigger><AccordionContent><Button variant="outline" size="sm" onClick={() => setShowVoucher(true)}><Gift className="mr-2 size-4" />{isCs ? "Uplatnit dárkový kód" : "Redeem gift voucher"}</Button></AccordionContent></AccordionItem></Accordion></section>
       {showVoucher && <section className="mx-auto mb-16 max-w-xl rounded-2xl border border-violet-200 bg-white p-6 shadow-lg"><div className="flex items-center justify-between gap-3"><h2 className="font-serif text-2xl">{isCs ? "Uplatnit dárkový kód" : "Redeem gift voucher"}</h2><Button variant="ghost" size="sm" onClick={() => setShowVoucher(false)}>{isCs ? "Zavřít" : "Close"}</Button></div><div className="mt-4 flex gap-2"><Input value={voucherCode} onChange={event => setVoucherCode(event.target.value)} placeholder={isCs ? "Vložte dárkový kód" : "Enter your gift voucher"} /><Button onClick={redeem} disabled={redeemVoucher.isPending}>{isCs ? "Uplatnit" : "Redeem"}</Button></div></section>}
-      {showCheckoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-amber-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h2 className="font-serif text-xl font-bold text-slate-900">
-                {isCs ? "Dokončení objednávky" : "Complete Your Order"}
-              </h2>
-              <Button variant="ghost" size="sm" onClick={() => setShowCheckoutModal(false)}>✕</Button>
-            </div>
-            <div className="mt-4 rounded-xl bg-amber-50/60 p-3 text-xs text-amber-900 flex justify-between items-center">
-              <span>{isCs ? "Human Design Blueprint · osobní report" : "Human Design Blueprint · Personal Report"}</span>
-              <strong className="text-sm">{price}</strong>
-            </div>
-            <form onSubmit={handleConfirmCheckout} className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="blueprint-email" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {isCs ? "Váš e-mail pro doručení *" : "Your Email for Delivery *"}
-                </label>
-                <Input
-                  id="blueprint-email"
-                  type="email"
-                  required
-                  placeholder={isCs ? "vas@email.cz" : "your@email.com"}
-                  value={customerEmail}
-                  readOnly={isAuthenticated}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="rounded-xl border-slate-200 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="blueprint-customer-name" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {isCs ? "Jméno (volitelné)" : "Name (optional)"}
-                </label>
-                <Input
-                  id="blueprint-customer-name"
-                  type="text"
-                  placeholder={isCs ? "Vaše jméno" : "Your name"}
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="rounded-xl border-slate-200 text-sm"
-                />
-              </div>
-              <div className="flex items-start gap-2 pt-2">
-                <Checkbox
-                  id="digitalConsent"
-                  checked={digitalConsent}
-                  onCheckedChange={(checked) => setDigitalConsent(Boolean(checked))}
-                  className="mt-0.5"
-                />
-                <label htmlFor="digitalConsent" className="text-[11px] leading-snug text-slate-600 cursor-pointer">
-                  {isCs
-                    ? "Výslovně žádám o okamžité zpřístupnění digitálního obsahu (Blueprint) a potvrzuji, že tímto zaniká mé právo na odstoupení od smlouvy ve 14denní lhůtě."
-                    : "I expressly request immediate delivery of the digital content (Blueprint) and acknowledge that I lose my right of withdrawal upon delivery."}
-                </label>
-              </div>
-              <Button
-                type="submit"
-                disabled={checkout.isPending || !digitalConsent || !customerEmail.includes("@")}
-                className="w-full rounded-xl bg-[#C59235] py-5 text-sm font-bold text-white hover:bg-[#B88326] shadow-md mt-2 cursor-pointer"
-              >
-                {checkout.isPending
-                  ? (isCs ? "Příprava platby…" : "Preparing checkout…")
-                  : (isCs ? `Přejít k bezpečné platbě (${price})` : `Proceed to Secure Payment (${price})`)}
-              </Button>
-            </form>
-          </div>
-        </div>
-      )}
-    </main>
+      {showOnyxPay && <OnyxPayExpress onClose={() => setShowOnyxPay(false)} onSuccess={() => setShowOnyxPay(false)} />}    </main>
     <Footer />
   </div>;
 }

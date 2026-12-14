@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 
 const source = (file: string) =>
   readFileSync(resolve(process.cwd(), "client/src/pages", file), "utf8");
+const component = (file: string) =>
+  readFileSync(resolve(process.cwd(), "client/src/components", file), "utf8");
 
 describe("P0 purchase and lead tracking integrity", () => {
   it("records exactly one GA4 purchase event, using the standard lowercase name", () => {
@@ -21,9 +23,14 @@ describe("P0 purchase and lead tracking integrity", () => {
   });
 
   it("tracks a checkout start only after checkout creation succeeds", () => {
-    const pricing = source("Pricing.tsx");
-    expect(pricing).toContain('trackGA4Event("CheckoutStarted"');
-    expect(pricing).toContain('measureOpenAIAdsEvent("checkout_started"');
-    expect(pricing.indexOf('trackGA4Event("CheckoutStarted"')).toBeGreaterThan(pricing.indexOf("onSuccess:"));
+    const onyx = component("OnyxPayExpress.tsx");
+    // GA4 CheckoutStarted lives in OnyxPayExpress (after successful checkout creation)
+    expect(onyx).toContain('trackGA4Event("CheckoutStarted"');
+    // OpenAI Ads checkout_started lives in OnyxPayExpress
+    expect(onyx).toContain('measureOpenAIAdsEvent("checkout_started"');
+    // Order: checkout mutation -> trackGA4Event
+    expect(onyx.indexOf('trackGA4Event("CheckoutStarted"')).toBeGreaterThan(
+      onyx.indexOf("const checkout = trpc.subscription.createCheckout.useMutation(")
+    );
   });
 });

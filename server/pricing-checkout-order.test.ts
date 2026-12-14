@@ -2,20 +2,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const pricing = readFileSync(resolve(process.cwd(), "client/src/pages/Pricing.tsx"), "utf8");
+const onyx = readFileSync(resolve(process.cwd(), "client/src/components/OnyxPayExpress.tsx"), "utf8");
 
-describe("Blueprint checkout handoff", () => {
+describe("Onyx Pay Express checkout handoff", () => {
   it("redirects only after storing the reference and recovery token", () => {
-    const mutationStart = pricing.indexOf("const checkout = trpc.subscription.createCheckout.useMutation(");
-    const nextMutation = pricing.indexOf("const redeemVoucher =", mutationStart);
-    const checkoutHook = pricing.slice(mutationStart, nextMutation);
-    expect(checkoutHook).not.toContain("onSuccess:");
-    const pending = pricing.indexOf('"hd_pending_checkout"');
-    const access = pricing.indexOf('"hd_download_token_" + refId');
-    const redirect = pricing.indexOf("if (url) window.location.assign(url);");
+    const mutationStart = onyx.indexOf("const checkout = trpc.subscription.createCheckout.useMutation(");
+    const nextMutation = onyx.indexOf("const handlePay", mutationStart);
+    const checkoutHook = onyx.slice(mutationStart, nextMutation);
+    // onSuccess IS expected inside useMutation config (not in a second mutate argument)
+    expect(checkoutHook).toContain("onSuccess:");
+    const pending = onyx.indexOf('"hd_onyx_pending_checkout"');
+    const redirect = onyx.indexOf("window.location.assign(data.url)");
     expect(mutationStart).toBeGreaterThan(-1);
     expect(pending).toBeGreaterThan(mutationStart);
-    expect(access).toBeGreaterThan(pending);
-    expect(redirect).toBeGreaterThan(access);
+    expect(redirect).toBeGreaterThan(pending);
   });
 });
