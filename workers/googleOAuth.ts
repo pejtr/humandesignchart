@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { publicSeoUrlFromRequest } from "./social-meta";
 
@@ -34,22 +33,26 @@ const cv = (r: Request, k: string) => (r.headers.get("cookie") || "").split(";")
 const loc = (host: string) => host.endsWith("humandesignchart.app") ? "en" : "cs";
 
 /** SHA-256 hash of a partner email — never store plaintext PII in D1. */
-function hashEmail(email: string): string {
-  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+async function hashEmail(email: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(email.trim().toLowerCase());
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Resolve the configured partner VIP email hash from env. Never hardcode. */
-function partnerEmailHash(env: AuthEnv): string | null {
+async function partnerEmailHash(env: AuthEnv): Promise<string | null> {
   const raw = env.PARTNER_VIP_EMAIL?.trim();
   if (!raw) return null;
   return hashEmail(raw);
 }
 
 /** Check whether a given email (already lowercased) matches the configured partner VIP. */
-function isPartnerVipEmail(env: AuthEnv, emailLower: string): boolean {
-  const target = partnerEmailHash(env);
+async function isPartnerVipEmail(env: AuthEnv, emailLower: string): Promise<boolean> {
+  const target = await partnerEmailHash(env);
   if (!target) return false;
-  return hashEmail(emailLower) === target;
+  return (await hashEmail(emailLower)) === target;
 }
 
 export function safeReturnPath(raw: string | null | undefined, locale: string) {
@@ -155,9 +158,9 @@ export async function googleCallback(request: Request, env: AuthEnv, url: URL): 
     if (!Number.isInteger(user?.id)) return fail(url);
 
     // Grant Partner Lifetime VIP idempotently when email matches configured partner (env, never hardcoded).
-    if (env.PARTNER_VIP_EMAIL && isPartnerVipEmail(env, email)) {
+    if (env.PARTNER_VIP_EMAIL && await isPartnerVipEmail(env, email)) {
       try {
-        const emailHash = hashEmail(email);
+        const emailHash = await hashEmail(email);
         await db.prepare(
           "INSERT OR IGNORE INTO hd_partner_vip(email_hash, email_domain, granted_by, notes) VALUES(?, ?, 'manual_partner_config', 'Partner lifetime VIP — Google OAuth auto-activation')"
         ).bind(emailHash, email.split('@')[1] || '').run();
@@ -193,9 +196,9 @@ export async function getSessionUser(request:Request,env:AuthEnv) {
     let aiReadingCredits = 0;
 
     // Check partner VIP status (idempotent, read-only). Partner gets lifetime Blueprint + AI entitlements.
-    if (env.PARTNER_VIP_EMAIL && isPartnerVipEmail(env, user.email)) {
+    if (env.PARTNER_VIP_EMAIL && await isPartnerVipEmail(env, user.email)) {
       try {
-        const emailHash = hashEmail(user.email);
+        const emailHash = await hashEmail(user.email);
         const partner = await db.prepare(
           "SELECT is_active FROM hd_partner_vip WHERE email_hash = ? AND is_active = 1 LIMIT 1"
         ).bind(emailHash).first();
