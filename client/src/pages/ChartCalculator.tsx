@@ -115,7 +115,7 @@ export default function ChartCalculator({ seoType }: { seoType?: "kalkulacka" | 
       saveChartDraft(data, {
         name, birthDate, birthTime, birthPlace, latitude, longitude, timezone: data.timezone, category,
       });
-      trackGA4Event("ChartGenerated", { locale });
+      trackGA4Event("generate_chart_complete", { locale });
       measureFreeChartGenerated();
       const nextStep = new URLSearchParams(window.location.search).get("next");
       if (nextStep === "honorace" || nextStep === "pricing") {
@@ -139,6 +139,7 @@ export default function ChartCalculator({ seoType }: { seoType?: "kalkulacka" | 
   const triggerCalculation = (lat: string, lon: string, place: string) => {
     if (!name || !birthDate || !birthTime) return;
 
+    trackGA4Event("generate_chart_start", { locale });
     // A free chart is not a completed account registration.
 
     calculateMutation.mutate({

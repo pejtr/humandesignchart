@@ -1,3 +1,4 @@
+import { HERO_PORTRAIT, HERO_PORTRAIT_SIZES, HERO_PORTRAIT_SRCSET } from "@shared/heroImages";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Button } from "@/components/ui/button";
@@ -545,7 +546,7 @@ export default function Home() {
             <div className="hd-wow-orbit hd-wow-orbit-one" aria-hidden="true" />
             <div className="hd-wow-orbit hd-wow-orbit-two" aria-hidden="true" />
             <div className="hd-wow-image-halo" aria-hidden="true" />
-            <img className="hd-wow-portrait" src="/images/brand/veleknezka-master-v1.avif" alt="" fetchPriority="high" loading="eager" decoding="async" width={941} height={1672} />
+            <img className="hd-wow-portrait" src={HERO_PORTRAIT} srcSet={HERO_PORTRAIT_SRCSET} sizes={HERO_PORTRAIT_SIZES} alt="" fetchPriority="high" loading="eager" decoding="async" width={941} height={1672} />
             <span className="hd-wow-spark hd-wow-spark-a" aria-hidden="true">✦</span>
             <span className="hd-wow-spark hd-wow-spark-b" aria-hidden="true">✧</span>
             <span className="hd-wow-spark hd-wow-spark-c" aria-hidden="true">✦</span>
@@ -597,7 +598,7 @@ export default function Home() {
       <section className="hd-wow-oraculum" aria-labelledby="hd-wow-oraculum-title">
         <div className="hd-wow-oraculum-layout">
           <div className="hd-wow-oraculum-visual">
-            <img src="/images/brand/marie-landing-v1.webp" alt={isCs ? "Digitální průvodkyně ORACULUM+" : "ORACULUM+ digital guide"} loading="lazy" decoding="async" />
+            <img src="/images/brand/marie-landing-v1.webp" srcSet="/images/brand/marie-guide-480.webp 480w, /images/brand/marie-guide-800.webp 800w, /images/brand/marie-landing-v1.webp 1600w" sizes="(max-width: 760px) calc(100vw - 32px), 540px" width={1600} height={900} alt={isCs ? "Digitální průvodkyně ORACULUM+" : "ORACULUM+ digital guide"} loading="lazy" decoding="async" />
             <div className="hd-wow-chat-bubble hd-wow-chat-one">{isCs ? "Co bych dnes mohl/a prozkoumat?" : "What could I explore today?"}</div>
             <div className="hd-wow-chat-bubble hd-wow-chat-two"><Sparkles aria-hidden="true" className="h-4 w-4" /> ORACULUM+</div>
           </div>

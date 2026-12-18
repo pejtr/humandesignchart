@@ -232,3 +232,9 @@ export default function WelcomeModal({ onClose }: WelcomeModalProps) {
     </div>
   );
 }
+
+/** Mounted only on account/dashboard, not acquisition or checkout routes. */
+export function WelcomeModalEntry() {
+  const { shouldShow, dismiss } = useWelcomeModal();
+  return shouldShow ? <WelcomeModal onClose={dismiss} /> : null;
+}

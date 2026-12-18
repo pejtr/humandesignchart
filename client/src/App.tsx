@@ -12,8 +12,8 @@ import Home from "./pages/Home";
 import { lazy, Suspense, useEffect } from "react";
 import HDLoader from "./components/HDLoader";
 import ReferralApplier from "./components/ReferralApplier";
-import ExitIntentPopup from "./components/ExitIntentPopup";
-import WelcomeModal, { useWelcomeModal } from "./components/WelcomeModal";
+const ExitIntentPopup = lazy(() => import("./components/ExitIntentPopup"));
+const WelcomeModal = lazy(() => import("./components/WelcomeModal").then(module => ({ default: module.WelcomeModalEntry })));
 import PageTransition from "./components/PageTransition";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { CookieConsent } from "./components/CookieConsent";
@@ -134,7 +134,7 @@ function RootRedirect() {
   const [, setLocation] = useLocation();
   useEffect(() => {
     const locale = defaultLocaleForHost();
-    setLocation(`/${locale}`, { replace: true });
+    setLocation(`/${locale}/${window.location.search}${window.location.hash}`, { replace: true });
   }, [setLocation]);
   return <HDLoader />;
 }
@@ -402,9 +402,11 @@ function LocaleRoutes() {
 }
 
 function WelcomeModalWrapper() {
-  const { shouldShow, dismiss } = useWelcomeModal();
-  if (!shouldShow) return null;
-  return <WelcomeModal onClose={dismiss} />;
+  const [path] = useLocation();
+  // First visits to the homepage, creation form and payment flow should
+  // not download or display a blocking welcome overlay.
+  if (!/^\/cs\/(?:dashboard|account)\/?$/.test(path)) return null;
+  return <Suspense fallback={null}><WelcomeModal /></Suspense>;
 }
 
 const SocialProofTicker = lazy(() => import("./components/SocialProofTicker").then(m => ({ default: m.SocialProofTicker })));
@@ -430,8 +432,8 @@ function App() {
                 <Toaster />
               <ReferralApplier />
               <WelcomeModalWrapper />
-              <ExitIntentPopup />
               <Suspense fallback={null}>
+                <ExitIntentPopup />
                 <SeasonalFlashSaleBanner />
                 <SocialProofTicker />
                 <WebPushNotificationModal />

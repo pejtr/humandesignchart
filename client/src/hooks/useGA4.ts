@@ -39,9 +39,14 @@ export function trackGA4Event(name: string, params: Record<string, unknown> = {}
 }
 
 export function ga4PageView(path: string) {
+  // Never send queries, fragments, chart IDs, access tokens or account URLs.
+  const pathname = path.split(/[?#]/, 1)[0];
+  const route = pathname.replace(/^\/(?:cs|en|de|ru|uk|hu|fr|es|it)(?=\/|$)/, "");
+  if (!pathname.startsWith("/") || /^\/(?:share[d]?|embed|chart|payment|account|dashboard|portal|admin|refer|partner|login|newsletter)(?:\/|$)/.test(route)) return;
   trackGA4Event("page_view", {
-    page_path: path,
-    page_location: window.location.href,
+    page_path: pathname,
+    page_location: window.location.origin + pathname,
+    page_referrer: "",
     page_title: document.title,
   });
 }

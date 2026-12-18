@@ -41,8 +41,9 @@ export default function Pricing() {
 
   useEffect(() => {
     if (!offerQuery.data) return;
+    trackGA4Event("view_report_offer", { locale, currency: offerQuery.data.currency, value: offerQuery.data.amountMinor / 100 });
     viewContent({ content_name: "Personal Human Design Blueprint", content_category: "report", content_ids: ["blueprint"], content_type: "product", value: offerQuery.data.amountMinor / 100, currency: offerQuery.data.currency });
-  }, [offerQuery.data?.amountMinor, offerQuery.data?.currency, viewContent]);
+  }, [offerQuery.data?.amountMinor, offerQuery.data?.currency, locale, viewContent]);
 
   // Redirect only in the per-purchase success handler below, after session storage is durable.
   // A hook-level redirect races with recording refId and the access token.

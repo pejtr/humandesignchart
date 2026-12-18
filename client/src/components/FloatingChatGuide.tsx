@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { AIChatBox, Message } from "./AIChatBox";
+import type { Message } from "./AIChatBox";
 import { trpc } from "@/lib/trpc";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -8,6 +8,8 @@ import { Moon, X, Maximize2, Minimize2, Sparkles } from "lucide-react";
 import { Button } from "./ui/button";
 import { AnimatePresence, motion } from "framer-motion";
 import { getLoginUrl } from "@/const";
+
+const AIChatBox = lazy(() => import("./AIChatBox").then(module => ({ default: module.AIChatBox })));
 
 export function FloatingChatGuide() {
   const { isAuthenticated } = useAuth();
@@ -223,6 +225,7 @@ export function FloatingChatGuide() {
                   variant="ghost"
                   size="icon"
                   className="w-8 h-8 hover:bg-muted"
+                  aria-label={isEn ? "Close ORACULUM+" : "Zavřít ORACULUM+"}
                   onClick={() => setIsOpen(false)}
                 >
                   <X className="w-5 h-5" />
@@ -243,6 +246,7 @@ export function FloatingChatGuide() {
                 </Button>
               </div>
             ) : (
+              <Suspense fallback={<p role="status">{isEn ? "Loading chat…" : "Načítám chat…"}</p>}>
               <AIChatBox
                 messages={messages}
                 onSendMessage={handleSendMessage}
@@ -265,6 +269,7 @@ export function FloatingChatGuide() {
                       ]
                 }
               />
+              </Suspense>
             )}
           </motion.div>
         )}

@@ -10,7 +10,12 @@ const component = (file: string) =>
 describe("P0 purchase and lead tracking integrity", () => {
   it("records exactly one GA4 purchase event, using the standard lowercase name", () => {
     const payment = source("PaymentSuccess.tsx");
-    expect(payment.match(/trackGA4Event\("purchase"/g)).toHaveLength(1);
+    const pixel = readFileSync(resolve(process.cwd(), "client/src/hooks/useMetaPixel.ts"), "utf8");
+    expect(payment.match(/meta\.purchase\(/g)).toHaveLength(1);
+    expect(payment).not.toMatch(/trackGA4Event\("purchase"/);
+    expect(pixel).toContain('Purchase: "purchase"');
+    expect(pixel).toContain('gaParams.transaction_id = gaParams.order_id');
+    expect(payment).toContain('status === "PAID" && transactionId === refId');
     expect(payment).not.toMatch(/trackGA4Event\("Purchase"/);
     expect(payment).toContain("verifyPaymentQuery.data?.verified && refId");
     expect(payment).toContain("hd-purchase-tracked:");
@@ -18,7 +23,8 @@ describe("P0 purchase and lead tracking integrity", () => {
 
   it("does not attribute a free chart calculation as an account registration", () => {
     const calculator = source("ChartCalculator.tsx");
-    expect(calculator).toContain('trackGA4Event("ChartGenerated"');
+    expect(calculator).toContain('trackGA4Event("generate_chart_start", { locale })');
+    expect(calculator).toContain('trackGA4Event("generate_chart_complete", { locale })');
     expect(calculator).not.toContain('measureOpenAIAdsEvent("registration_completed"');
   });
 

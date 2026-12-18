@@ -4,7 +4,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useMetaPixel } from "@/hooks/useMetaPixel";
-import { trackGA4Event } from "@/hooks/useGA4";
 import { getRedditClickIdForCapi } from "@/hooks/useRedditPixel";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -176,24 +175,23 @@ export default function PaymentSuccess() {
       localStorage.setItem("hd_active_blueprint_ref", refId);
 
       const trackingKey = `hd-purchase-tracked:${refId}`;
+      const { status, amountMinor, currency, refId: transactionId } = verifyPaymentQuery.data;
       if (
+        status === "PAID" && transactionId === refId && typeof amountMinor === "number" &&
+        Number.isSafeInteger(amountMinor) && amountMinor > 0 &&
+        (currency === "CZK" || currency === "EUR") &&
         sessionStorage.getItem(trackingKey) !== "true" &&
         localStorage.getItem(trackingKey) !== "true"
       ) {
-        const val = (verifyPaymentQuery.data.amountMinor || (isEn ? 1590 : 29000)) / 100;
-        const cur = verifyPaymentQuery.data.currency || (isEn ? "EUR" : "CZK");
-        meta.purchase(val, {
+        // useMetaPixel emits a single consent-gated GA4 purchase plus approved
+        // marketing events with the same stable transaction ID.
+        meta.purchase(amountMinor / 100, {
+          order_id: refId,
           content_name: "Personal Human Design Blueprint",
           content_category: "report",
           content_ids: ["blueprint"],
           content_type: "product",
-          currency: cur,
-        });
-        trackGA4Event("purchase", {
-          transaction_id: refId,
-          value: val,
-          currency: cur,
-          items: [{ item_name: "Personal Human Design Blueprint", price: val, quantity: 1 }],
+          currency,
         });
         sessionStorage.setItem(trackingKey, "true");
         localStorage.setItem(trackingKey, "true");
