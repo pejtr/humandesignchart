@@ -279,6 +279,7 @@ export default function Navbar({ offerMode = false }: { offerMode?: boolean }) {
                 size="icon"
                 className="w-8 h-8 rounded-full"
                 onClick={toggleTheme}
+                aria-label={locale === "cs" ? "Změnit motiv" : "Change color theme"}
                 title={
                   preference === "light" ? (locale === "cs" ? "Světlý → Tmavý" : "Light → Dark") :
                     preference === "dark" ? (locale === "cs" ? "Tmavý → Systém" : "Dark → System") :
@@ -315,7 +316,7 @@ export default function Navbar({ offerMode = false }: { offerMode?: boolean }) {
                   )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full" title={user?.name || t.common.account}>
+                      <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full" aria-label={t.common.account} title={user?.name || t.common.account}>
                         <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center">
                           <User className="w-4 h-4 text-primary" />
                         </div>
@@ -388,7 +389,7 @@ export default function Navbar({ offerMode = false }: { offerMode?: boolean }) {
               )}
               {isAuthenticated && (
                 <Link href={localePath("/account")} aria-label={(locale === "cs" ? "Můj účet" : "My account")}>
-                  <Button variant="ghost" size="icon" className="w-9 h-9 rounded-full">
+                  <Button aria-label={t.common.account} variant="ghost" size="icon" className="w-9 h-9 rounded-full">
                     <User className="w-4 h-4 text-primary" />
                   </Button>
                 </Link>
@@ -470,6 +471,7 @@ export default function Navbar({ offerMode = false }: { offerMode?: boolean }) {
               size="icon"
               className="w-8 h-8 rounded-full"
               onClick={toggleTheme}
+                aria-label={locale === "cs" ? "Změnit motiv" : "Change color theme"}
               title={
                 preference === "light" ? (locale === "cs" ? "Světlý" : "Light") :
                   preference === "dark" ? (locale === "cs" ? "Tmavý" : "Dark") :

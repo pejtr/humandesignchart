@@ -94,7 +94,7 @@ describe("OpenAI Ads confirmed purchase reporting", () => {
 
 describe("Transactional CAPI outbox with concurrency lock", () => {
   function makeMockD1(initialOrder: any) {
-    let currentOrder = initialOrder ? JSON.parse(JSON.stringify(initialOrder)) : null;
+    const currentOrder = initialOrder ? JSON.parse(JSON.stringify(initialOrder)) : null;
     const queries: { sql: string; args: any[] }[] = [];
 
     const db = {
@@ -109,7 +109,7 @@ describe("Transactional CAPI outbox with concurrency lock", () => {
 
                 // Handle claim update
                 if (sql.includes("openAIAdsCapiStatus', 'IN_FLIGHT'")) {
-                  let consent = JSON.parse(currentOrder.consent_record_json || "{}");
+                  const consent = JSON.parse(currentOrder.consent_record_json || "{}");
                   if (consent.openAIAdsCapiSentAt) return { success: true, meta: { changes: 0 } };
                   if (consent.openAIAdsCapiStatus === "IN_FLIGHT") {
                     // Check lease
@@ -123,7 +123,7 @@ describe("Transactional CAPI outbox with concurrency lock", () => {
 
                 // Handle finalize SENT
                 if (sql.includes("openAIAdsCapiStatus', 'SENT'")) {
-                  let consent = JSON.parse(currentOrder.consent_record_json || "{}");
+                  const consent = JSON.parse(currentOrder.consent_record_json || "{}");
                   consent.openAIAdsCapiStatus = "SENT";
                   consent.openAIAdsCapiSentAt = new Date().toISOString();
                   currentOrder.consent_record_json = JSON.stringify(consent);
@@ -132,7 +132,7 @@ describe("Transactional CAPI outbox with concurrency lock", () => {
 
                 // Handle finalize FAILED
                 if (sql.includes("openAIAdsCapiStatus', 'FAILED'")) {
-                  let consent = JSON.parse(currentOrder.consent_record_json || "{}");
+                  const consent = JSON.parse(currentOrder.consent_record_json || "{}");
                   consent.openAIAdsCapiStatus = "FAILED";
                   currentOrder.consent_record_json = JSON.stringify(consent);
                   return { success: true, meta: { changes: 1 } };

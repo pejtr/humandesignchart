@@ -3,7 +3,9 @@
  * host-level language and brand before injecting route-specific metadata.
  * Never rewrite hreflang alternates after their generation.
  */
+import { HERO_PORTRAIT_SRCSET, HERO_PORTRAIT_SIZES } from "../shared/heroImages";
 import { buildSeoHead } from "../server/_core/seoMeta";
+import { isPrivateAppPage } from "./app-route-indexing";
 import { initialPublicHtml } from "./seo-static-content";
 
 
@@ -45,7 +47,9 @@ export function publicCanonicalAliasRedirect(request: Request): Response | null 
   const path = url.pathname.replace(/\/$/, "");
   const aliases = new Set(["/calculate", "/human-design-kalkulacka", "/" + locale + "/calculate", "/" + locale + "/human-design-kalkulacka"]);
   const pricingAliases = new Set(["/pricing", "/cenik", "/honorace", "/" + locale + "/pricing", "/" + locale + "/cenik", "/" + locale + "/honorace"]);
-  const destination = aliases.has(path) ? calculator
+  const home = "/" + locale + "/";
+  const destination = path === "" || path === "/" + locale ? home
+    : aliases.has(path) ? calculator
     : pricingAliases.has(path) ? "/" + locale + "/honorace" : null;
   if (!destination || destination === url.pathname) return null;
   return new Response(null, {
@@ -58,7 +62,7 @@ export async function withServerRenderedSeoMeta(url: URL, asset: Response, publi
   if (!asset.ok || !asset.headers.get("content-type")?.includes("text/html")) {
     return asset;
   }
-  const locale = url.pathname.match(/^\/(cs|en|de|fr|es|it)(?:\/|$)/)?.[1];
+  const locale = url.pathname.match(/^\/(cs|en|ru|uk|de|hu|fr|es|it)(?:\/|$)/)?.[1];
   const enHost = ["humandesignchart.app", "www.humandesignchart.app"].includes(url.hostname.toLowerCase());
   // Bare domains ("/") are the most shared URLs. Infer their language from
   // the hostname; otherwise WhatsApp gets the unprocessed <!--SEO_META--> shell.
@@ -77,6 +81,12 @@ export async function withServerRenderedSeoMeta(url: URL, asset: Response, publi
         `${url.origin}${url.pathname}`);
   }
   let html = await asset.text();
+  if (/^\/(?:cs|en)\/?$/.test(url.pathname)) {
+    // Match exactly the React image srcset/sizes; omit href to avoid an
+    // extra legacy-browser request when responsive preloads are unsupported.
+    html = html.replace("</head>", '<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="' +
+      HERO_PORTRAIT_SRCSET + '" imagesizes="' + HERO_PORTRAIT_SIZES + '" />\n</head>');
+  }
   if (enHost || (locale && locale !== "cs")) {
     html = html
       .replace('<html lang="cs">', `<html lang="${htmlLang}">`)
@@ -121,11 +131,16 @@ export async function withServerRenderedSeoMeta(url: URL, asset: Response, publi
   // preserving OAuth same-host callback cookies and checkout sessions.
   const crossBrandLocale = (enHost && locale === "cs") ||
     (["humandesignmapa.cz", "www.humandesignmapa.cz"].includes(url.hostname) && locale === "en");
-  const privatePage = /^\/(?:cs\/|en\/)?(?:login|account|dashboard|portal|admin|payment|crm-dashboard|social-scheduler|ugc-factory|vsl|chat-reading|vsl-chat|refer|chart)(?:\/|$)/.test(url.pathname);
+  const privatePage = isPrivateAppPage(url.pathname);
   // Angel-number article data is Czech-only; do not claim English
   // editorial content or feed untranslated content into the EN index.
   const untranslatedAngel = enHost && /^\/en\/andelska-cisla(?:\/|$)/.test(url.pathname);
-  if (crossBrandLocale || privatePage || untranslatedAngel ||
+  const nonCanonicalLocale = Boolean(locale && locale !== "en" && locale !== "cs");
+  if (privatePage) {
+    headers.set("cache-control", "private, no-store");
+    headers.set("referrer-policy", "no-referrer");
+    headers.set("x-robots-tag", "noindex, nofollow");
+  } else if (crossBrandLocale || nonCanonicalLocale || untranslatedAngel ||
       /^\/(?:cs|en)\/motion-preview\/?$/.test(url.pathname)) {
     headers.set("x-robots-tag", "noindex, follow");
   }

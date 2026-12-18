@@ -70,14 +70,19 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     locale,
     t: TRANSLATIONS[locale] ?? TRANSLATIONS.en,
     localePath: (path: string) => {
-      if (path === "/") return `/${locale}`;
-      if (path.startsWith(`/${locale}/`)) return path;
-      const clean = stripLocale(path);
+      const clean = path === `/${locale}` ? "/" : stripLocale(path);
+      if (clean === "/") return `/${locale}/`;
+      if (locale === "cs" && /^\/calculate(?:[?#]|$)/.test(clean)) {
+        return "/cs" + clean.replace(/^\/calculate/, "/human-design-kalkulacka");
+      }
+      if (locale === "en" && /^\/human-design-kalkulacka(?:[?#]|$)/.test(clean)) {
+        return "/en" + clean.replace(/^\/human-design-kalkulacka/, "/calculate");
+      }
       return `/${locale}${clean}`;
     },
     switchLocaleUrl: (newLocale: Locale) => {
       const clean = stripLocale(location);
-      if (clean === "/") return `/${newLocale}`;
+      if (clean === "/") return `/${newLocale}/`;
       return `/${newLocale}${clean}`;
     },
   }), [locale, location]);

@@ -30,7 +30,7 @@ function frame(locale: "en" | "cs", heading: string, body: string): string {
     ? "Human Design is a symbolic self-reflection system, not a scientifically validated diagnostic method."
     : "Human Design je symbolický systém sebereflexe, nikoli vědecky ověřená diagnostická metoda.";
   return '<main data-initial-seo-content="public" lang="' + locale +
-    '" style="max-width:840px;margin:4rem auto;padding:1.5rem;font-family:system-ui,sans-serif;line-height:1.65">' +
+    '" style="max-width:840px;margin:0 auto;padding:4rem 1.5rem 1.5rem;font-family:system-ui,sans-serif;line-height:1.65">' +
     "<h1>" + esc(heading) + "</h1>" + body + nav(locale) +
     '<p style="font-size:.9rem;opacity:.75">' + esc(notice) + "</p></main>";
 }
@@ -101,6 +101,28 @@ export function initialPublicHtml(url: URL): string | null {
       : "Poznejte typ " + label + " a jeho tradiční strategii a autoritu v Human Design.";
     return frame(locale, english ? label + " — Human Design type" : label + " — typ Human Design",
       "<p>" + esc(text) + "</p>");
+  }
+  // Published Czech hubs only; do not create shadow URLs or fabricate translations.
+  const hubs: Record<string, [string, string[]]> = {
+    encyclopedia: ["Encyklopedie Human Design: profily, autority a centra", [
+      "Typ popisuje základní strategii systému Human Design. Profil je kombinace dvou linií a nabízí odlišný pohled na role a způsoby učení; autorita je tradiční rámec pro reflexi vlastních rozhodnutí.",
+      "Devět center v bodygraphu označuje různé oblasti symbolického výkladu. Začněte vlastní mapou a v encyklopedii si pak vyhledejte centra, brány nebo dráhy, které na ní vidíte."
+    ]],
+    compare: ["Porovnání dvou Human Design map", [
+      "Nejdřív vytvořte dvě samostatné mapy. Porovnejte jejich typy, profily a autority a použijte rozdíly jako náměty k rozhovoru, nikoli jako skóre vztahu.",
+      "Údaje druhé osoby zadávejte jen s jejím souhlasem. Human Design neurčuje, zda spolu máte být, ani nenahrazuje partnerské poradenství."
+    ]],
+    composite: ["Partnerská kompatibilita a společný bodygraph", [
+      "Společná mapa ukazuje, jak se dva bodygraphy v rámci Human Design překrývají. Prozkoumejte nejprve jednotlivé mapy, abyste společný výklad nezaměnili za vlastnosti jedné osoby."
+    ]],
+    honorace: ["Osobní Human Design report a honorace", [
+      "Základní mapu si můžete nejdřív vypočítat zdarma. Rozšířený osobní Blueprint je volitelný a navazuje na její typ, autoritu, profil a centra.",
+      "Aktuální cenu a dostupnost zobrazujeme u nabídky před zahájením platby."
+    ]],
+  };
+  if (!english && Object.hasOwn(hubs, slug)) {
+    const [heading, paragraphs] = hubs[slug];
+    return frame(locale, heading, paragraphs.map(text => "<p>" + esc(text) + "</p>").join(""));
   }
   return null;
 }

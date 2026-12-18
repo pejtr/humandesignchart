@@ -22,7 +22,8 @@ import {
 import { BLOG_ARTICLES_EN } from "../server/data/blogArticlesEn";
 import { ANGEL_NUMBERS } from "../server/data/angelNumbers";
 import { publicCanonicalAliasRedirect, publicSeoUrlFromRequest, withServerRenderedSeoMeta } from "./social-meta";
-import { isMissingEditorialPage, editorialNotFoundResponse } from "./editorial-indexing";
+import { editorialNotFoundResponse } from "./editorial-indexing";
+import { expectsNonHtml, isKnownAppPage } from "./app-route-indexing";
 import { agentDiscoveryResponse } from "./agent-discovery";
 import { handleDailyAgentMcp } from "./daily-agent-mcp";
 import { buildAgentDailyReading } from "./daily-agent-data";
@@ -1979,11 +1980,19 @@ export default {
     const canonicalRedirect = publicCanonicalAliasRedirect(request);
     if (canonicalRedirect) return canonicalRedirect;
     const asset = await env.ASSETS.fetch(request);
-    // Known published editorial pages remain untouched. A nonexistent blog,
-    // type or angel-number detail must never be served as a successful SPA shell.
     if ((request.method === "GET" || request.method === "HEAD") &&
-        isMissingEditorialPage(url.pathname) &&
-        asset.headers.get("content-type")?.includes("text/html")) {
+        !isKnownAppPage(url.pathname) && asset.headers.get("content-type")?.includes("text/html")) {
+      if (expectsNonHtml(url.pathname)) {
+        const headers = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
+        if (url.pathname.endsWith(".json") || url.pathname.startsWith("/.well-known/")) {
+          return new Response(request.method === "HEAD" ? null : JSON.stringify({ error: "NOT_FOUND" }), {
+            status: 404, headers: { ...headers, "content-type": "application/json; charset=utf-8" },
+          });
+        }
+        return new Response(request.method === "HEAD" ? null : "Not Found", {
+          status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8" },
+        });
+      }
       const rendered = await withServerRenderedSeoMeta(publicSeoUrlFromRequest(request), asset);
       return editorialNotFoundResponse(rendered);
     }
