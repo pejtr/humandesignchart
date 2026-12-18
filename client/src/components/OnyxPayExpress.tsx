@@ -43,11 +43,10 @@ export function OnyxPayExpress({ onClose, onSuccess }: OnyxPayExpressProps) {
       });
 
       const valueMajor = 29000 / 100;
-      trackGA4Event("CheckoutStarted", {
+      if (data.url) trackGA4Event("begin_checkout", {
         value: valueMajor,
         currency: "CZK",
-        content_ids: ["blueprint"],
-        content_type: "product",
+        items: [{ item_id: "blueprint", item_name: "Human Design Blueprint" }],
       });
 
       if (data.url) {

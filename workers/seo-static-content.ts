@@ -102,5 +102,27 @@ export function initialPublicHtml(url: URL): string | null {
     return frame(locale, english ? label + " — Human Design type" : label + " — typ Human Design",
       "<p>" + esc(text) + "</p>");
   }
+  // Published Czech hubs only; do not create shadow URLs or fabricate translations.
+  const hubs: Record<string, [string, string[]]> = {
+    encyclopedia: ["Encyklopedie Human Design: profily, autority a centra", [
+      "Typ popisuje základní strategii systému Human Design. Profil je kombinace dvou linií a nabízí odlišný pohled na role a způsoby učení; autorita je tradiční rámec pro reflexi vlastních rozhodnutí.",
+      "Devět center v bodygraphu označuje různé oblasti symbolického výkladu. Začněte vlastní mapou a v encyklopedii si pak vyhledejte centra, brány nebo dráhy, které na ní vidíte."
+    ]],
+    compare: ["Porovnání dvou Human Design map", [
+      "Nejdřív vytvořte dvě samostatné mapy. Porovnejte jejich typy, profily a autority a použijte rozdíly jako náměty k rozhovoru, nikoli jako skóre vztahu.",
+      "Údaje druhé osoby zadávejte jen s jejím souhlasem. Human Design neurčuje, zda spolu máte být, ani nenahrazuje partnerské poradenství."
+    ]],
+    composite: ["Partnerská kompatibilita a společný bodygraph", [
+      "Společná mapa ukazuje, jak se dva bodygraphy v rámci Human Design překrývají. Prozkoumejte nejprve jednotlivé mapy, abyste společný výklad nezaměnili za vlastnosti jedné osoby."
+    ]],
+    honorace: ["Osobní Human Design report a honorace", [
+      "Základní mapu si můžete nejdřív vypočítat zdarma. Rozšířený osobní Blueprint je volitelný a navazuje na její typ, autoritu, profil a centra.",
+      "Aktuální cenu a dostupnost zobrazujeme u nabídky před zahájením platby."
+    ]],
+  };
+  if (!english && Object.hasOwn(hubs, slug)) {
+    const [heading, paragraphs] = hubs[slug];
+    return frame(locale, heading, paragraphs.map(text => "<p>" + esc(text) + "</p>").join(""));
+  }
   return null;
 }

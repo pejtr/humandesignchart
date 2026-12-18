@@ -30,12 +30,12 @@ describe("P0 purchase and lead tracking integrity", () => {
 
   it("tracks a checkout start only after checkout creation succeeds", () => {
     const onyx = component("OnyxPayExpress.tsx");
-    // GA4 CheckoutStarted lives in OnyxPayExpress (after successful checkout creation)
-    expect(onyx).toContain('trackGA4Event("CheckoutStarted"');
+    // GA4 begin_checkout lives in OnyxPayExpress (after successful checkout creation)
+    expect(onyx).toContain('trackGA4Event("begin_checkout"');
     // OpenAI Ads checkout_started lives in OnyxPayExpress
     expect(onyx).toContain('measureOpenAIAdsEvent("checkout_started"');
     // Order: checkout mutation -> trackGA4Event
-    expect(onyx.indexOf('trackGA4Event("CheckoutStarted"')).toBeGreaterThan(
+    expect(onyx.indexOf('trackGA4Event("begin_checkout"')).toBeGreaterThan(
       onyx.indexOf("const checkout = trpc.subscription.createCheckout.useMutation(")
     );
   });
