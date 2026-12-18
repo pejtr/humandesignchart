@@ -1,6 +1,6 @@
 import { HERO_PORTRAIT, HERO_PORTRAIT_SIZES, HERO_PORTRAIT_SRCSET } from "@shared/heroImages";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -8,9 +8,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { TiltCard } from "@/components/TiltCard";
 import { ProgressiveImage } from "@/components/ProgressiveImage";
-const SocialProof = lazy(() =>
-  import("@/components/SocialProof").then(m => ({ default: m.SocialProof }))
-);
 import { motion } from "framer-motion";
 import { useSEO } from "@/hooks/useSEO";
 import {
@@ -1129,11 +1126,6 @@ export default function Home() {
       </section>
 
       <div className="mystical-divider" />
-
-      {/* ── Social Proof Section ──────────────────────────────────── */}
-      <Suspense fallback={null}>
-        <SocialProof />
-      </Suspense>
 
       {/* ── CTA Section ────────────────────────────────────────────── */}
       <section
