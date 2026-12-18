@@ -30,7 +30,7 @@ function frame(locale: "en" | "cs", heading: string, body: string): string {
     ? "Human Design is a symbolic self-reflection system, not a scientifically validated diagnostic method."
     : "Human Design je symbolický systém sebereflexe, nikoli vědecky ověřená diagnostická metoda.";
   return '<main data-initial-seo-content="public" lang="' + locale +
-    '" style="max-width:840px;margin:4rem auto;padding:1.5rem;font-family:system-ui,sans-serif;line-height:1.65">' +
+    '" style="max-width:840px;margin:0 auto;padding:4rem 1.5rem 1.5rem;font-family:system-ui,sans-serif;line-height:1.65">' +
     "<h1>" + esc(heading) + "</h1>" + body + nav(locale) +
     '<p style="font-size:.9rem;opacity:.75">' + esc(notice) + "</p></main>";
 }

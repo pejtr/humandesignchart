@@ -409,8 +409,6 @@ function WelcomeModalWrapper() {
   return <Suspense fallback={null}><WelcomeModal /></Suspense>;
 }
 
-const SocialProofTicker = lazy(() => import("./components/SocialProofTicker").then(m => ({ default: m.SocialProofTicker })));
-const SeasonalFlashSaleBanner = lazy(() => import("./components/SeasonalFlashSaleBanner").then(m => ({ default: m.SeasonalFlashSaleBanner })));
 const WebPushNotificationModal = lazy(() => import("./components/WebPushNotificationModal").then(m => ({ default: m.WebPushNotificationModal })));
 
 function App() {
@@ -434,8 +432,6 @@ function App() {
               <WelcomeModalWrapper />
               <Suspense fallback={null}>
                 <ExitIntentPopup />
-                <SeasonalFlashSaleBanner />
-                <SocialProofTicker />
                 <WebPushNotificationModal />
               </Suspense>
               <ScrollToTop />
